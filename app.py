@@ -1,70 +1,80 @@
 from datetime import datetime, timedelta
 import streamlit as st
+import pandas as pd
 
-# Page configuration
-st.set_page_config(
-    page_title="Working Hours Calculator",
-    page_icon="⏱️",
-    layout="centered"
-)
+st.set_page_config(page_title="Daily Work Log", page_icon="⏱️", layout="centered")
 
-st.title("⏱️ Working Hours Calculator")
-st.write("Calculate the total number of hours worked.")
+st.title("⏱️ Daily Work Log")
 
-st.markdown("---")
+# Initialize storage
+if "records" not in st.session_state:
+    st.session_state.records = []
 
-# User Inputs
+# Inputs
+date = st.date_input("Date")
+
 start_time = st.text_input(
     "Start Time (24-hour format)",
-    placeholder="Example: 09:00"
+    placeholder="09:00"
 )
 
 end_time = st.text_input(
     "End Time (12-hour format)",
-    placeholder="Example: 5:30 PM"
+    placeholder="5:30 PM"
 )
 
-# Calculate Button
-if st.button("Calculate Hours", use_container_width=True):
+if st.button("➕ Add Record", use_container_width=True):
     try:
-        # Convert input strings to datetime objects
-        start = datetime.strptime(start_time.strip(), "%H:%M")
-        end = datetime.strptime(end_time.strip(), "%I:%M %p")
+        start = datetime.strptime(start_time, "%H:%M")
+        end = datetime.strptime(end_time, "%I:%M %p")
 
-        # Set end date to same date as start
         end = end.replace(
             year=start.year,
             month=start.month,
             day=start.day
         )
 
-        # Handle overnight shift
         if end < start:
             end += timedelta(days=1)
 
-        # Calculate difference
         difference = end - start
         total_hours = difference.total_seconds() / 3600
 
-        # Convert to hours and minutes
-        hours = int(total_hours)
-        minutes = int((total_hours - hours) * 60)
+        st.session_state.records.append({
+            "Date": str(date),
+            "Start Time": start_time,
+            "End Time": end_time,
+            "Hours": round(total_hours, 2)
+        })
 
-        st.success("Calculation Completed!")
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-            st.metric("Total Hours", f"{total_hours:.2f}")
-
-        with col2:
-            st.metric("Hours & Minutes", f"{hours}h {minutes}m")
+        st.success("Record added successfully!")
 
     except ValueError:
-        st.error(
-            "❌ Invalid time format.\n\n"
-            "Start Time: **HH:MM** (24-hour)\n"
-            "Example: **09:00**\n\n"
-            "End Time: **HH:MM AM/PM** (12-hour)\n"
-            "Example: **5:30 PM**"
-        )
+        st.error("Please enter the time in the correct format.")
+
+st.divider()
+
+if st.session_state.records:
+
+    df = pd.DataFrame(st.session_state.records)
+
+    st.subheader("📋 Work Log")
+    st.dataframe(df, use_container_width=True)
+
+    st.metric(
+        "Total Hours Logged",
+        f"{df['Hours'].sum():.2f} hrs"
+    )
+
+    csv = df.to_csv(index=False).encode("utf-8")
+
+    st.download_button(
+        "📥 Download CSV",
+        csv,
+        file_name="work_log.csv",
+        mime="text/csv"
+    )
+
+    if st.button("🗑️ Clear All Records"):
+        st.session_state.records = []
+        st.rerun()
